@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Visitor Logs</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background: #f0f0f0;
+    }
+    h2 {
+      text-align: center;
+    }
+    #refreshBtn {
+      display: block;
+      margin: 10px auto 20px;
+      padding: 10px 20px;
+      font-size: 16px;
+      cursor: pointer;
+      background-color: #333;
+      color: white;
+      border: none;
+      border-radius: 5px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      background: white;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 12px;
+      text-align: left;
+    }
+    th {
+      background-color: #f2f2f2;
+      cursor: pointer;
+    }
+    th.sort-asc::after {
+      content: " ▲";
+    }
+    th.sort-desc::after {
+      content: " ▼";
+    }
+    tr:nth-child(even) {
+      background-color: #fafafa;
+    }
+    tr:hover {
+      background-color: #f1f1f1;
+    }
+    .back {
+      text-align: center;
+      margin-top: 20px;
+    }
+    .back a {
+      text-decoration: none;
+      color: #333;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h2>Visitor Logs</h2>
+  <button id="refreshBtn">🔄 Refresh Logs</button>
+  <table id="logsTable">
+    <thead>
+      <tr>
+        <th data-key="id">ID</th>
+        <th data-key="timestamp">Time</th>
+        <th data-key="ip">IP</th>
+        <th data-key="userAgent">Details</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <div class="back">
+    <a href="/admin">← Back to Admin Login</a>
+  </div>
+
+  <script>
+    const tableBody = document.querySelector('#logsTable tbody');
+    const refreshBtn = document.getElementById('refreshBtn');
+    let logs = [];
+    let currentSortKey = 'timestamp';
+    let sortAsc = false;
+
+    async function fetchLogs() {
+      try {
+        const res = await fetch('/api/logs', { credentials: 'include' });
+        if (!res.ok) {
+          // Not logged in or error
+          window.location.href = '/admin';
+          return;
+        }
+        logs = await res.json();
+        renderTable();
+      } catch {
+        window.location.href = '/admin';
+      }
+    }
+
+    function renderTable() {
+      // sort
+      const sorted = logs.slice().sort((a, b) => {
+        if (currentSortKey === 'timestamp') {
+          const tA = new Date(a.timestamp), tB = new Date(b.timestamp);
+          return sortAsc ? tA - tB : tB - tA;
+        } else {
+          const vA = (''+a[currentSortKey]).toLowerCase();
+          const vB = (''+b[currentSortKey]).toLowerCase();
+          return sortAsc ? vA.localeCompare(vB) : vB.localeCompare(vA);
+        }
+      });
+
+      // render
+      tableBody.innerHTML = '';
+      for (const row of sorted) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${row.id}</td>
+          <td>${new Date(row.timestamp).toLocaleString()}</td>
+          <td>${row.ip}</td>
+          <td>${row.userAgent}</td>
+        `;
+        tableBody.appendChild(tr);
+      }
+    }
+
+    // header click handlers
+    document.querySelectorAll('th[data-key]').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.getAttribute('data-key');
+        if (currentSortKey === key) sortAsc = !sortAsc;
+        else { currentSortKey = key; sortAsc = true; }
+        document.querySelectorAll('th').forEach(h => h.classList.remove('sort-asc','sort-desc'));
+        th.classList.add(sortAsc ? 'sort-asc' : 'sort-desc');
+        renderTable();
+      });
+    });
+
+    // refresh
+    refreshBtn.addEventListener('click', fetchLogs);
+
+    // initial load
+    fetchLogs();
+  </script>
+</body>
+</html>
